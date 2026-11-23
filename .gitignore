@@ -1,0 +1,19 @@
+# Downloaded data (fetched from a URL by the code; don't commit)
+*-listings.parquet
+*.parquet
+data/raw/
+
+# Quarto / Jupyter output
+.quarto/
+_freeze/
+*_files/
+Group_Work.html
+Group_Work.pdf
+Group_Work.tex
+.ipynb_checkpoints/
+__pycache__/
+
+# OS / editor
+.DS_Store
+.Rproj.user/
+.vscode/

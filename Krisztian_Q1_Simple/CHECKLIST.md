@@ -1,0 +1,37 @@
+# Student checklist
+- [ ] Open project in VS Code and select Python interpreter.
+- [ ] Install dependencies and run the teaching runner.
+- [ ] Verify three data URLs and the September 2026 snapshot.
+- [ ] Inspect missing values, duplicates, columns and borough joins.
+- [ ] Explain active listing and entire-home filters.
+- [ ] Justify review rates, minimum-stay proxy and occupancy cap with sources read.
+- [ ] Compare occupancy scenarios and explain uncertainty.
+- [ ] Check professional-host definition and count scope with group.
+- [ ] Check housing denominator, distance origin and missing coordinates.
+- [ ] Validate metrics and preview charts; investigate discrepancies.
+- [ ] Make own corrections and replicate them inside QMD.
+- [ ] Resolve bibliography and Harvard CSL for standalone rendering.
+- [ ] Check extra dependencies before installing in QMD.
+- [ ] Write own Q1 interpretation; group answers all five questions.
+- [ ] Discuss ethics, housing, uncertainty and affected stakeholders.
+- [ ] Keep group briefing within 2,500 words including references.
+- [ ] Remove template guidance and code examples.
+- [ ] Render only final QMD in a clean folder in sds2026.
+- [ ] Commit own work; declare AI assistance and authorship.
+- [ ] One group member submits QMD and PDF separately by 16 Dec 2026, 10:00.
+- [ ] Complete individual peer evaluation without AI by 15 Dec 2026, 15:00.
+
+## Limitations / discussion prompts
+- Reviews are not booking records; not all guests review.
+- Minimum nights is not actual stay duration; clipping and cap need justification.
+- No recent reviews does not necessarily mean inactive.
+- Estimated nights above 90 do not prove a legal breach.
+- Host accounts are not necessarily individual landlords; portfolio includes inactive listings.
+- Listings are not necessarily unique dwellings removed from housing supply.
+- Housing data is from 2025, listings from 2026.
+- One snapshot cannot establish growth or causality.
+- Missing occupancy values affect interpretation of the denominator.
+- Coordinates may be approximate; straight-line distance is not travel distance.
+- Verify whether the coordinates labelled Charing Cross are appropriate.
+- Check whether the supplied inner-London borough definition is appropriate.
+- URLs, actual outputs and PDF rendering remain unverified.

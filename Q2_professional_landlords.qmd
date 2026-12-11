@@ -1,0 +1,359 @@
+---
+title: "How many professional landlords are there?"
+subtitle: "Section 2 — briefing to the Mayor of London"
+author: "Handong Sun"
+date: 2026-12-10
+format:
+  pdf:
+    papersize: a4
+    fontsize: 11pt
+execute:
+  echo: false
+  warning: false
+  message: false
+bibliography: bio.bib
+csl: harvard-cite-them-right.csl
+---
+
+```{python}
+#| label: q2-setup
+#| include: false
+import os
+import urllib.request
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+NAVY = "#1F3864"
+SAND = "#D9C7A7"
+AMBER = "#C58B4A"
+LIGHT_BLUE = "#A9BCD6"
+```
+
+```{python}
+#| label: q2-shared-prep
+#| include: false
+# --- SHARED DATA PREP (merge once at the top of Group_Work.qmd) ---
+# Downloads the Inside Airbnb snapshot if not already cached locally.
+DATA_URL = "https://orca.casa.ucl.ac.uk/~jreades/data/20260917-London-listings.csv.gz"
+DATA_PATH = os.path.join("data", os.path.basename(DATA_URL))
+os.makedirs("data", exist_ok=True)
+if not os.path.exists(DATA_PATH):
+    urllib.request.urlretrieve(DATA_URL, DATA_PATH)
+
+# Group merge note: uncomment and add the raw GitHub URLs for the shared
+# .bib and .csl files so clean-folder reproducibility rendering succeeds.
+SUPPORT_FILES = {
+    # "bio.bib": "https://raw.githubusercontent.com/JerryF985/fsds-airbnb-briefing/main/bio.bib",
+    # "harvard-cite-them-right.csl": "https://raw.githubusercontent.com/JerryF985/fsds-airbnb-briefing/main/harvard-cite-them-right.csl",
+}
+for local_name, remote_url in SUPPORT_FILES.items():
+    if not os.path.exists(local_name):
+        urllib.request.urlretrieve(remote_url, local_name)
+COLS = [
+    "id",
+    "host_id",
+    "room_type",
+    "neighbourhood_cleansed",
+    "number_of_reviews_ltm",
+    "minimum_nights",
+]
+df = pd.read_csv(DATA_PATH, usecols=COLS, low_memory=False)
+
+assert df["id"].is_unique, "Duplicate listing IDs found"
+assert df[["host_id", "room_type", "neighbourhood_cleansed"]].notna().all().all()
+
+df["is_entire"] = df["room_type"].eq("Entire home/apt")
+df["is_active"] = df["number_of_reviews_ltm"].fillna(0) > 0
+
+# Group-wide occupancy formula: 50% central review rate (70% / 30% bounds),
+# stay length clipped to 3-30 nights (missing filled with 3), capped at 255/yr.
+avg_stay = df["minimum_nights"].fillna(3).clip(lower=3, upper=30)
+for tag, rate in [("low", 0.70), ("mid", 0.50), ("high", 0.30)]:
+    df[f"est_nights_{tag}"] = (
+        df["number_of_reviews_ltm"].fillna(0) / rate * avg_stay
+    ).clip(upper=255)
+
+active_all = df.loc[df["is_active"]]
+active_entire = df.loc[df["is_active"] & df["is_entire"]]
+```
+
+```{python}
+#| label: q2-metrics
+#| include: false
+# --- SECTION 2 METRICS (downstream Q3/Q4 can reuse pro_ids, hosts, active_entire) ---
+# Count total entire homes per host on the platform (including dormant listings),
+# then join onto hosts with at least one active entire home.
+total_entire_by_host = (
+    df.loc[df["is_entire"]].groupby("host_id").size().rename("n_entire_all")
+)
+
+hosts = (
+    active_entire.groupby("host_id")
+    .agg(
+        n_entire_active=("id", "size"),
+        max_nights=("est_nights_mid", "max"),
+        max_nights_low=("est_nights_low", "max"),
+        max_nights_high=("est_nights_high", "max"),
+    )
+    .join(total_entire_by_host)
+)
+
+# Policy definition: 2+ entire homes listed OR any active entire home >90 nights/yr.
+hosts["pro_multi"] = hosts["n_entire_all"] >= 2
+hosts["professional"] = hosts["pro_multi"] | (hosts["max_nights"] > 90)
+hosts["pro_low"] = hosts["pro_multi"] | (hosts["max_nights_low"] > 90)
+hosts["pro_high"] = hosts["pro_multi"] | (hosts["max_nights_high"] > 90)
+
+# Headline counts and shares.
+n_all_hosts = df["host_id"].nunique()
+n_active_hosts = active_all["host_id"].nunique()
+n_active_entire = len(active_entire)
+n_entire_hosts = len(hosts)
+
+pro_ids = hosts.index[hosts["professional"]]
+n_pro = int(len(pro_ids))
+n_pro_homes = int(active_entire["host_id"].isin(pro_ids).sum())
+
+pct_of_active_hosts = f"{n_pro / n_active_hosts:.0%}"
+pct_of_all_hosts = f"{n_pro / n_all_hosts:.1%}"
+pct_active_entire = f"{n_pro_homes / n_active_entire:.0%}"
+
+n_pro_low = int(hosts["pro_low"].sum())
+n_pro_high = int(hosts["pro_high"].sum())
+
+# Single-home operators caught only by the 90-night rule, and multi-home compliant stock.
+n_single = int(((hosts["n_entire_all"] == 1) & (hosts["max_nights"] > 90)).sum())
+pct_single_of_pro = f"{n_single / n_pro:.0%}"
+n_over90_homes = int((active_entire["est_nights_mid"] > 90).sum())
+pct_single_of_over90 = f"{n_single / n_over90_homes:.0%}"
+
+multi_ids = hosts.index[hosts["pro_multi"]]
+n_multi_homes = int(active_entire["host_id"].isin(multi_ids).sum())
+n_multi_compliant = int(
+    (active_entire["host_id"].isin(multi_ids) & (active_entire["est_nights_mid"] <= 90)).sum()
+)
+pct_multi_compliant = f"{n_multi_compliant / n_multi_homes:.0%}"
+
+# Concentration by portfolio size.
+pct_one_home = f"{(hosts['n_entire_all'] == 1).mean():.0%}"
+super_hosts = hosts[hosts["n_entire_all"] >= 21]
+n_super = int(len(super_hosts))
+pct_super_hosts = f"{n_super / n_entire_hosts:.1%}"
+pct_super_stock = f"{super_hosts['n_entire_active'].sum() / n_active_entire:.0%}"
+
+# Borough breakdown (active entire homes).
+by_borough = (
+    active_entire.assign(pro=active_entire["host_id"].isin(pro_ids))
+    .groupby("neighbourhood_cleansed")
+    .agg(listings=("id", "size"), pro=("pro", "sum"))
+)
+by_borough["share"] = by_borough["pro"] / by_borough["listings"]
+
+pct_westminster = f"{by_borough.loc['Westminster', 'share']:.0%}"
+pct_kensington = f"{by_borough.loc['Kensington and Chelsea', 'share']:.0%}"
+pct_camden = f"{by_borough.loc['Camden', 'share']:.0%}"
+pct_top5 = f"{by_borough['pro'].sort_values(ascending=False).head(5).sum() / by_borough['pro'].sum():.0%}"
+```
+
+## A definition we can defend
+
+There is no legal definition of a "professional landlord", so we need a clear
+rule before counting. We classify an active host as professional if their
+account lists **two or more entire homes**, or lets **any single active entire
+home for more than 90 nights a year**.
+
+Both thresholds reflect London's housing context rather than arbitrary cut-offs.
+Only about 1.3% of London's dwellings are registered as second homes
+[@cosh2020], so holding two whole flats is usually a commercial investment
+rather than a household arrangement. The 90-night rule matches existing law:
+short-letting a whole home in London for more than 90 nights a year requires
+planning permission [@cosh2020]. Together, these criteria leave out the
+residents the proposal aims to protect: people renting a spare room, or letting
+their own home while away.
+
+## How many there are
+
+On this definition, `{python} f"{n_pro:,}"` of `{python} f"{n_active_hosts:,}"`
+active hosts are professional (`{python} pct_of_active_hosts` of active hosts,
+or `{python} pct_of_all_hosts` of all `{python} f"{n_all_hosts:,}"` platform
+accounts). The group is small, but its footprint is large: these accounts hold
+`{python} f"{n_pro_homes:,}"` active entire homes, or
+`{python} pct_active_entire` of London's `{python} f"{n_active_entire:,}"`
+active entire-home stock (@fig-hosts).
+
+```{python}
+#| label: fig-hosts
+#| fig-cap: "A minority of hosts run a majority of the active entire-home stock. Left: active hosts. Right: active entire homes."
+#| fig-width: 8
+#| fig-height: 3.5
+
+share_hosts = n_pro / n_active_hosts
+share_homes = n_pro_homes / n_active_entire
+
+
+def donut(ax, share, labels, centre, title):
+    ax.pie(
+        [share, 1 - share],
+        labels=labels,
+        colors=[NAVY, SAND],
+        startangle=90,
+        counterclock=False,
+        wedgeprops=dict(width=0.42, edgecolor="white", linewidth=1.5),
+        textprops=dict(fontsize=8.5),
+        labeldistance=1.14,
+    )
+    a1 = np.deg2rad(90 - share * 180)
+    a2 = np.deg2rad(90 - 180 * (1 + share))
+    ax.text(
+        0.79 * np.cos(a1), 0.79 * np.sin(a1), f"{share:.0%}",
+        ha="center", va="center", fontsize=12, fontweight="bold", color="white",
+    )
+    ax.text(
+        0.79 * np.cos(a2), 0.79 * np.sin(a2), f"{(1 - share):.0%}",
+        ha="center", va="center", fontsize=12, fontweight="bold", color="#5A4A32",
+    )
+    ax.text(
+        0, 0, centre,
+        ha="center", va="center", fontsize=7.5, color="#8C8C8C", linespacing=1.3,
+    )
+    ax.set_title(title, fontsize=10, color=NAVY, fontweight="bold")
+
+
+fig, axes = plt.subplots(1, 2, figsize=(8, 3.5))
+donut(
+    axes[0], share_hosts, ["Professional\nhosts", "Other\nhosts"],
+    f"{n_active_hosts:,}\nactive hosts", "Who the hosts are",
+)
+donut(
+    axes[1], share_homes, ["Run by\nprofessionals", "Run by\nothers"],
+    f"{n_active_entire:,}\nactive entire homes", "Who holds the homes",
+)
+fig.suptitle(
+    "A minority of hosts, a majority of the homes",
+    fontsize=11, color=NAVY, fontweight="bold", y=0.98,
+)
+plt.tight_layout(rect=[0, 0, 1, 0.92])
+plt.show()
+```
+
+## Who they are
+
+Holdings are heavily skewed (@fig-size). About `{python} pct_one_home` of
+active entire-home hosts list a single flat, while the `{python} f"{n_super:,}"`
+accounts listing 21 or more homes (`{python} pct_super_hosts`) control
+`{python} pct_super_stock` of active entire homes. At the top end, a "host"
+looks more like a small hotel operator than a household, matching US evidence
+that short-letting gains go mainly to people who already own multiple
+properties [@bivens2019].
+
+```{python}
+#| label: fig-size
+#| fig-cap: "Most active entire-home hosts list one flat, while accounts with 21 or more listings hold over a fifth of active entire homes."
+#| fig-width: 6.4
+#| fig-height: 3.2
+
+bands = [("1 home", 1, 1), ("2-5", 2, 5), ("6-20", 6, 20), ("21+", 21, 10**9)]
+labels, host_share, home_share = [], [], []
+for name, lo, hi in bands:
+    mask = (hosts["n_entire_all"] >= lo) & (hosts["n_entire_all"] <= hi)
+    labels.append(name)
+    host_share.append(mask.sum() / len(hosts) * 100)
+    home_share.append(hosts.loc[mask, "n_entire_active"].sum() / n_active_entire * 100)
+
+x = np.arange(len(labels))
+w = 0.38
+fig, ax = plt.subplots(figsize=(6.4, 3.2))
+ax.bar(x - w / 2, host_share, w, label="Share of hosts", color=NAVY)
+ax.bar(x + w / 2, home_share, w, label="Share of active entire homes", color=AMBER)
+for i in range(len(labels)):
+    ax.text(
+        x[i] - w / 2, host_share[i] + 1.4, f"{host_share[i]:.0f}%",
+        ha="center", fontsize=7.5, color=NAVY,
+    )
+    ax.text(
+        x[i] + w / 2, home_share[i] + 1.4, f"{home_share[i]:.0f}%",
+        ha="center", fontsize=7.5, color="#8A5A24",
+    )
+ax.set_xticks(x)
+ax.set_xticklabels(labels)
+ax.set_xlabel("Entire homes listed per host")
+ax.set_ylabel("Per cent")
+ax.set_ylim(0, 88)
+ax.spines[["top", "right"]].set_visible(False)
+ax.legend(frameon=False, fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+## Where they are
+
+The pattern is also concentrated geographically (@fig-borough). Professional
+accounts hold `{python} pct_westminster` of active entire homes in Westminster,
+`{python} pct_kensington` in Kensington and Chelsea, and `{python} pct_camden`
+in Camden, and the five largest boroughs contain `{python} pct_top5` of all
+professional active entire homes. Citywide averages hide this central-London
+concentration [@shabrina2022].
+
+```{python}
+#| label: fig-borough
+#| fig-cap: "Professional hosts are concentrated in central London. Bars show active entire homes run by professional accounts; brackets show the share of each borough's active entire homes. Shaded bars mark the top five boroughs."
+#| fig-width: 6.8
+#| fig-height: 4.0
+
+boroughs = by_borough.loc[by_borough["listings"] >= 300].sort_values("pro", ascending=False)
+top = boroughs.head(10)
+
+fig, ax = plt.subplots(figsize=(6.8, 4.0))
+y = list(range(len(top)))[::-1]
+colors = [NAVY if i < 5 else LIGHT_BLUE for i in range(len(top))]
+ax.barh(y, top["pro"], color=colors, height=0.62)
+ax.set_yticks(y)
+ax.set_yticklabels(top.index, fontsize=8.5)
+
+for pos, (_, row) in zip(y, top.iterrows()):
+    ax.text(
+        row["pro"] + 60, pos, f"{int(row['pro']):,}  ({row['share']:.0%})",
+        va="center", fontsize=7.5, color=NAVY,
+    )
+
+ax.text(
+    0.99, 0.04, f"Top five = {pct_top5} of all professional active entire homes",
+    transform=ax.transAxes, ha="right", fontsize=7.5, color="#8C8C8C",
+)
+
+ax.set_xlim(0, top["pro"].max() * 1.32)
+ax.set_xlabel("Active entire homes run by professional hosts")
+ax.spines[["top", "right"]].set_visible(False)
+fig.subplots_adjust(left=0.31, right=0.97, top=0.96, bottom=0.14)
+plt.show()
+```
+
+## What the proposal gets right, and wrong
+
+The opposition has spotted a real issue, because commercial hosts run most of
+London's active entire-home supply. The weakness is their trigger. Taxing
+accounts purely by property count misses `{python} f"{n_single:,}"` single-flat
+operators estimated above 90 nights a year (`{python} pct_single_of_pro` of
+professional accounts, and `{python} pct_single_of_over90` of all estimated
+over-90-night homes), while catching `{python} f"{n_multi_compliant:,}"`
+multi-home listings (`{python} pct_multi_compliant`) that appear to stay within
+the 90-night limit.
+
+Targeting nights let per property address fits the law London already has and
+avoids penalising compliant hosts. It also matters politically that any
+two-property rule would cover an advisor letting two entire homes.
+
+## Limitations
+
+Three data limits bound these estimates. Inside Airbnb tracks platform accounts
+rather than legal owners: management agencies pool flats for different
+families, while commercial operators can split listings across accounts. Only
+Airbnb is observed, leaving out rival platforms [@quattrone2016]. Finally,
+nights booked are not published and must be inferred from reviews over the past
+year (assuming a 50% review rate and 3–30 night stays, capped at 255 nights).
+Testing 70% and 30% review rates moves the count between
+`{python} f"{n_pro_low:,}"` and `{python} f"{n_pro_high:,}"` accounts, so the
+90-night estimates should guide borough inspections rather than prove
+individual breaches.

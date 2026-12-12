@@ -1,0 +1,156 @@
+---
+title: "What are the likely pros and cons of the opposition's proposal, and can the story be reframed as a positive one?"
+subtitle: "Sections 4 and 5 — briefing to the Mayor of London"
+author: "Jinrun Fang"
+date: 2026-12-12
+format:
+  pdf:
+    papersize: a4
+    fontsize: 11pt
+execute:
+  echo: false
+  warning: false
+  message: false
+bibliography: bio.bib
+csl: harvard-cite-them-right.csl
+---
+
+## 4. What are the likely pros and cons of the opposition's proposal (for the Mayor, for residents, and for the city)? {#sec-q4}
+
+**Back compulsory registration, but charge by use rather than by landlord type. Raising Council Tax alone would miss the most commercial short lets, because they pay business rates instead. For each short let, ask one question: would ending it free a home to rent or buy?**
+
+**The Mayor** can show that City Hall listens, though the opposition would share the credit. Rejection risks appearing to shield the Mayor's adviser. Seek an independent review of the adviser's alleged letting of a council home on Airbnb and publish the findings.
+
+**Residents** could gain more rental options. Complaints could be handled faster because each address would carry one registration number linked to a responsible owner. A broad definition of "professional" risks taxing occasional hosts who rely on that income. Charging by use avoids this. For proven misuse of social housing, weigh hardship, severity and repeat offences, and offer struggling tenants welfare support.
+
+**London** could gain revenue, but boroughs must fund checks and appeals. In Texas, competition from Airbnb held down hotel prices [@zervas2017]. That evidence may not transfer directly to London. Fewer short lets could benefit London hotels while leaving visitors less to spend locally.
+
+### The same 80 nights, two different uses
+
+Each flat is let for 80 nights. Host A lets it while away and lives there for the remaining 285 nights. Host B keeps it available for visitors all year, and it stays empty on the other 285 nights. Both cases are hypothetical. Neither host was identified in the data.
+
+<!-- CHECK: confirm 8,771 and 24,817 are entire-home listings only and deduplicated across host accounts. -->
+
+Start with the 8,771 listings that exceed 90 estimated nights and belong to multi-property accounts. Flat B (@fig-charging) shows why boroughs should also check homes with 90 or fewer estimated nights, especially those without a permanent resident.
+
+```{python}
+#| label: fig-charging
+#| fig-cap: "Charging by use: who pays extra?"
+#| echo: false
+#| fig-dpi: 300
+
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+
+NAVY, TEAL, GREY = "#15334C", "#00736E", "#475F70"
+LTEAL, LGREY, RED, LRED = "#E5F2F1", "#F3F6F8", "#A6283F", "#F6E3E6"
+plt.rcParams["font.family"] = "DejaVu Sans"
+
+fig, ax = plt.subplots(figsize=(6.4, 3.6), dpi=300)
+ax.set_xlim(0, 100)
+ax.set_ylim(0, 57.5)
+ax.axis("off")
+
+
+def box(x, y, w, h, text, fc, ec, tc=NAVY, bold=False, size=6.2):
+    ax.add_patch(FancyBboxPatch((x, y), w, h,
+                                boxstyle="round,pad=0.3,rounding_size=1.2",
+                                fc=fc, ec=ec, lw=0.9))
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", color=tc,
+            fontsize=size, fontweight="bold" if bold else "normal", linespacing=1.3)
+
+
+def arrow(x1, y1, x2, y2, label=None, lx=0, ly=0):
+    ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>",
+                                 mutation_scale=7, color=GREY, lw=0.9,
+                                 shrinkA=0, shrinkB=0))
+    if label:
+        ax.text((x1 + x2) / 2 + lx, (y1 + y2) / 2 + ly, label, ha="center",
+                va="center", fontsize=5.4, color=GREY, style="italic")
+
+
+# Registration and declared use
+box(30, 50, 40, 6.5,
+    "Register: one number per address,\nlinked to a responsible owner",
+    NAVY, NAVY, tc="white", bold=True)
+arrow(50, 49.6, 50, 45.4)
+box(30, 39, 40, 6,
+    "Owner declares how the home is used;\nborough verifies before billing",
+    LGREY, GREY)
+ax.text(71.5, 42, "Checks start with the\n8,771 listings meeting\nboth tests",
+        fontsize=5.2, color=TEAL, va="center", ha="left", linespacing=1.25)
+arrow(38, 38.6, 20, 32.4, "Main residence", lx=-5, ly=1)
+arrow(62, 38.6, 80, 32.4, "Dedicated short let", lx=6, ly=1)
+
+# Host A: resident
+box(3, 24, 34, 8, "Occasional letting by a resident\nNo extra charge", LTEAL, TEAL)
+box(3, 13, 34, 7.5,
+    "Host A: lets for 80 nights while away,\nlives there for the other 285",
+    "white", TEAL, tc=TEAL, size=5.6)
+ax.plot([20, 20], [20.9, 23.6], color=TEAL, lw=0.7, ls=(0, (2, 1.5)))
+
+# Host B: dedicated short let
+box(63, 24, 34, 8, "Not anyone's main home\n(no permanent resident)",
+    LGREY, GREY, size=5.9)
+arrow(71, 23.6, 60, 17.4, "Below business-\nrates thresholds", lx=-7, ly=0.5)
+arrow(89, 23.6, 89, 17.4)
+
+box(44, 6, 28, 11,
+    "\n\nSecond-home premium\nup to 100% already\navailable to boroughs",
+    LGREY, GREY, size=5.6)
+ax.text(58, 14.6, "Council Tax", ha="center", fontsize=6.2,
+        fontweight="bold", color=NAVY)
+
+box(75, 6, 23, 11,
+    "\n\n(140+ nights available,\n70+ nights let)\nNo premium today",
+    LRED, RED, tc=RED, size=5.6)
+ax.text(86.5, 14.6, "Business rates", ha="center", fontsize=6.2,
+        fontweight="bold", color=RED)
+ax.text(90.5, 20.4, "Host B: let 80,\nempty 285", ha="left", va="center",
+        fontsize=5.2, color=RED, linespacing=1.2)
+ax.text(86.5, 3.1, "Proposed: national power\nto charge a premium",
+        ha="center", va="center", fontsize=5.4, color=RED, fontweight="bold",
+        linespacing=1.25)
+
+plt.show()
+```
+
+*Both register. Only B would pay extra under our proposal. In England, a home is assessed for business rates instead of Council Tax if, over the last 12 months, it was available to let commercially for at least 140 nights and actually let for at least 70 nights, and will be available for at least 140 nights in the next 12 months. Stays of more than 28 nights do not count towards the 70 [@hmrc2026]. We assume B meets all three conditions.*
+
+Build on England's planned register [@govukshortlets2026]. Boroughs can already apply premiums to eligible second homes [@mhclgpremium2026], but those premiums never reach homes that pay business rates. Seek national powers to charge a premium on dedicated short lets that pay business rates.
+
+## 5. Can the story be reframed as a positive one about social mobility or housing opportunity? {#sec-q5}
+
+**Yes, if the Mayor addresses the adviser's case openly. First, increase the supply of homes to rent or buy. Then make them affordable for residents without family wealth.**
+
+### Who gets the homes?
+
+Higher charges could encourage long tenancies or sales to owner-occupiers. If demand holds steady, extra supply could ease pressure on rents and sale prices. Both fell after tighter restrictions in Los Angeles County [@koster2021].
+
+<!-- OPTIONAL: add the effect sizes from Koster et al. (2021) here. -->
+
+As an illustration rather than a forecast: if a quarter of the 24,817 listings meeting either test returned to long-term use, London would gain about 6,204 homes to rent or buy. Higher earners could secure most of them, since short lets cluster in high-value areas. Gains in social mobility depend on whether lower-income households can afford to move in.
+
+### Who bears the tax?
+
+Rising property values have widened London's wealth gap [@travers2016]. Ask boroughs to pool net short-let tax receipts in a London Housing Opportunity Fund.
+
+Hosts could pass some of the tax on to visitors through higher nightly rates. The fund could still finance housing, but less of its revenue would come from owners' profits. The more homes return to residents, the less the charge raises, so the fund cannot rely on this revenue alone.
+
+### A first job within reach
+
+Converted flats will mostly be in inner London. The fund should also buy or build homes for social rent near jobs and transport, including in outer London. Better transport links can improve job prospects in low-income areas [@bastiaanssen2022]. A cheaper flat helps little if the first bus arrives after an apprentice's shift starts.
+
+Offer shared ownership to first-time buyers without family backing where combined housing costs are affordable. Seek matching investment from housing associations to make up for falling receipts.
+
+### How to judge success
+
+After six and twelve months, compare pilot areas with similar neighbourhoods. Choose comparison areas away from pilot borders, because short lets may move next door. Rents may take longer than six months to respond.
+
+- How many more homes do residents occupy?
+- What share went to lower-income households?
+- How much of their income goes on housing and travel?
+
+### A line for the Mayor
+
+> "A young Londoner's chance to take a first job here shouldn't depend on whether their parents can help with the rent."

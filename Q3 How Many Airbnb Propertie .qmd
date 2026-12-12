@@ -1,0 +1,484 @@
+---
+title: "Q3: How Many Airbnb Properties Would Be Affected?"
+date: last-modified
+execute:
+  echo: false
+  warning: false
+format:
+  html:
+    toc: true
+  pdf:
+    papersize: a4
+---
+
+How Many Airbnb Properties Would Be Affected by the Opposition's Proposal?
+Under our working definition of professional landlords, 36,118 entire-home Airbnb listings in London could potentially be affected, representing 59.1% of all entire-home listings. However, the number of properties managed by a host does not necessarily reflect how frequently they are rented out. Around 70% of listings managed by multi-property hosts are estimated to have been occupied for no more than 90 nights, while nearly 4,000 listings managed by single-property hosts are estimated to have exceeded this threshold. The number of affected properties therefore depends heavily on how the policy defines a professional landlord.
+Who Counts as a Professional Landlord?
+The opposition proposes mandatory registration and higher Council Tax for professional landlords, but does not clearly define who would qualify. Using the number of listings managed by a host may confuse business scale with rental activity, while focusing only on occupancy fails to capture hosts operating multiple properties.
+
+Our analysis uses the Inside Airbnb London dataset from 17 September 2026, containing 91,954 listings, of which 61,074 are classified as entire homes. We apply two working criteria:
+- Multiple-property hosting: A host account manages at least two entire-home listings.
+- High-frequency letting: An entire-home listing has estimated occupancy exceeding 90 nights over the previous 365 days.
+Listings meeting either criterion are included in the potential policy coverage, with overlapping listings counted only once.
+
+The 90-night threshold is used as an indicator of rental activity, rather than an established definition of a professional landlord under the opposition's proposal.
+
+## 潜在受影响房源数量
+
+```{python}
+# Import libraries
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# Load the dataset and select entire-home listings
+df = pd.read_csv(
+    "20260917-London-listings.csv.gz",
+    low_memory=False
+)
+
+entire = df[df["room_type"] == "Entire home/apt"].copy()
+
+# Condition A: Hosts with at least two entire-home listings
+host_counts = entire.groupby("host_id")["id"].count()
+multi_hosts = host_counts[host_counts >= 2].index
+
+multi_ids = set(
+    entire.loc[entire["host_id"].isin(multi_hosts), "id"].dropna()
+)
+
+# Condition B: Listings with estimated occupancy above 90 nights
+entire["estimated_nights"] = pd.to_numeric(
+    entire["estimated_occupancy_l365d"],
+    errors="coerce"
+)
+
+over90_ids = set(
+    entire.loc[entire["estimated_nights"] > 90, "id"].dropna()
+)
+
+# Calculate overlap and combined coverage
+overlap_ids = multi_ids & over90_ids
+affected_ids = multi_ids | over90_ids
+
+affected_count = len(affected_ids)
+affected_pct = affected_count / len(entire) * 100
+
+# Display key results
+print(f"Multiple-property listings: {len(multi_ids):,}")
+print(f"Estimated >90-night listings: {len(over90_ids):,}")
+print(f"Overlap: {len(overlap_ids):,}")
+print(f"Potentially affected listings: {affected_count:,}")
+print(f"Share of entire-home listings: {affected_pct:.1f}%")
+
+```
+
+
+## 2×2分类结果可视化
+
+```{python}
+from matplotlib.patches import Rectangle
+
+# Calculate the four classification groups
+multi_low = len(multi_ids - over90_ids)
+multi_high = len(multi_ids & over90_ids)
+single_low = len(set(entire["id"].dropna()) - affected_ids)
+single_high = len(over90_ids - multi_ids)
+
+# Calculate totals and proportional dimensions
+total = multi_low + multi_high + single_low + single_high
+multi_total = multi_low + multi_high
+single_total = single_low + single_high
+
+multi_height = multi_total / total
+single_height = single_total / total
+
+multi_low_width = multi_low / multi_total
+single_low_width = single_low / single_total
+
+# Create the proportional 2x2 chart
+fig, ax = plt.subplots(figsize=(10, 6.5))
+
+groups = [
+    (0, single_height, multi_low_width, multi_height, "#E6B8AF", multi_low, "black"),
+    (multi_low_width, single_height, 1 - multi_low_width, multi_height, "#B85C65", multi_high, "white"),
+    (0, 0, single_low_width, single_height, "#D9D9D9", single_low, "black"),
+    (single_low_width, 0, 1 - single_low_width, single_height, "#E6A57E", single_high, "black")
+]
+
+for x, y, width, height, count, value, text_color in groups:
+    ax.add_patch(
+        Rectangle(
+            (x, y), width, height,
+            facecolor=count,
+            edgecolor="white",
+            linewidth=3
+        )
+    )
+    ax.text(
+        x + width / 2,
+        y + height / 2,
+        f"{value:,}",
+        ha="center",
+        va="center",
+        fontsize=17,
+        fontweight="bold",
+        color=text_color
+    )
+
+# Add row labels
+ax.text(
+    -0.03, single_height + multi_height / 2,
+    "Multi-property hosts\n(2+ entire homes)",
+    ha="right", va="center", fontsize=11
+)
+ax.text(
+    -0.03, single_height / 2,
+    "Single-property hosts",
+    ha="right", va="center", fontsize=11
+)
+
+# Add a short legend
+ax.text(
+    0.5, -0.07,
+    "Left section in each row: ≤90 nights     |     Right section: >90 nights",
+    ha="center", va="top", fontsize=10, color="#555555"
+)
+
+ax.set_xlim(-0.33, 1.02)
+ax.set_ylim(-0.13, 1.08)
+ax.set_aspect("auto")
+ax.axis("off")
+
+ax.set_title(
+    "Airbnb Entire-Home Listings: Host Scale and Estimated Occupancy",
+    fontsize=14, fontweight="bold", pad=15
+)
+
+# Verify that all four groups cover the entire-home listings
+assert total == len(entire)
+
+plt.savefig(
+    "q3_2x2_proportional.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+```
+
+
+Multiple-property Hosting Does Not Necessarily Mean High-frequency Letting
+The multiple-property criterion covers 32,180 entire-home listings, but 23,409 (72.7%) are estimated to have been occupied for no more than 90 nights. Conversely, 3,938 listings that do not meet the multiple-property threshold are estimated to have exceeded 90 nights.
+
+Regulating solely on the number of listings managed by a host account would include many low-frequency listings while failing to identify all high-frequency listings.
+
+These two groups should not automatically be labelled as false positives or illegal lettings. Hosts managing multiple properties may still be professional operators even if their listings have low estimated occupancy, while listings exceeding 90 nights may already have planning permission. The chart highlights differences between classification criteria rather than confirmed legal violations.
+Combining Both Criteria: Nearly 60% of Entire-home Listings Covered
+The multiple-property criterion identifies 32,180 listings, while the estimated occupancy threshold of more than 90 nights identifies 12,709. The two groups overlap by 8,771 listings. After removing duplicates, 36,118 listings are potentially affected, representing 59.1% of all entire-home listings. The remaining 24,956 listings (40.9%) meet neither criterion.
+
+Broader coverage does not necessarily mean more accurate targeting. Applying the same eligibility threshold to registration, planning enforcement and increased Council Tax could treat fundamentally different types of letting activity as though they were equivalent.
+
+## 潜在受影响房源的总体占比
+
+```{python}
+# Calculate affected and unaffected entire-home listings
+affected_count = len(affected_ids)
+unaffected_count = len(entire) - affected_count
+
+# Prepare data for the pie chart
+sizes = [affected_count, unaffected_count]
+labels = ["Potentially affected", "Not identified as affected"]
+colors = ["#B85C65", "#D9D9D9"]
+
+# Create the pie chart
+fig, ax = plt.subplots(figsize=(8, 6))
+
+wedges, texts, autotexts = ax.pie(
+    sizes,
+    labels=labels,
+    colors=colors,
+    autopct="%1.1f%%",
+    startangle=90,
+    counterclock=False,
+    pctdistance=0.7,
+    labeldistance=1.08,
+    wedgeprops={"edgecolor": "white", "linewidth": 2},
+    textprops={"fontsize": 12}
+)
+
+# Display the listing counts inside the slices
+for i, autotext in enumerate(autotexts):
+    autotext.set_text(f"{sizes[i]:,}\n({sizes[i] / sum(sizes) * 100:.1f}%)")
+    autotext.set_fontweight("bold")
+    autotext.set_color("white" if i == 0 else "black")
+
+ax.set_title(
+    "Potential Coverage of the Proposed Airbnb Policy",
+    fontsize=15,
+    fontweight="bold",
+    pad=20
+)
+
+ax.axis("equal")
+
+# Save and display the figure
+plt.savefig(
+    "q3_affected_share_pie.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+```
+
+Will Higher Taxes on Short-term Rentals Bring Homes Back to the Long-term Rental Market?
+
+Not necessarily. Whether the policy reduces rental pressure depends on how landlords respond, rather than simply how many properties are regulated.
+
+Figure 4d illustrates three possible market responses. First, higher taxes and registration costs may encourage some landlords to leave the short-term rental market, reducing supply and potentially increasing accommodation prices for tourists.
+
+Second, if these properties are converted into long-term rentals, the additional housing supply could help reduce rents, assuming other market conditions remain unchanged.
+
+However, the key uncertainty is what landlords choose to do next. Some may continue operating short-term rentals and pass additional costs on to tourists. Others may sell their properties, leave them vacant, or switch to alternative uses. Selling to owner-occupiers may increase housing available for purchase, but it does not directly increase the supply of long-term rental properties.
+
+The policy may also have unintended consequences. If additional taxes mainly affect landlords who are already operating legally, or if landlords find ways to reduce their tax liabilities, the number of properties returning to the long-term rental market may be limited. Even where properties do return, the effect on rents will depend on local housing demand and the geographical distribution of these properties.
+
+Policy implication: The Mayor should assess the policy not only by the number of registered or taxed properties, but also by how many homes actually enter the long-term rental market, particularly in areas experiencing the greatest rental pressure.
+
+Figure 4d. Potential housing market effects of short-term rental regulation. Left: higher operating costs may reduce short-term rental supply and increase accommodation prices. Centre: properties returning to long-term letting may increase housing supply and ease rental pressure. Right: landlords may continue short-term letting, switch to long-term rentals, sell, or leave properties vacant. These diagrams illustrate theoretical mechanisms rather than empirical predictions based on Airbnb data.
+
+## 政策实施后的市场传导机制
+
+```{python}
+#| fig-width: 14
+#| fig-height: 6
+#| fig-cap: "Conceptual pathways from short-term rental regulation to housing market outcomes."
+
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+
+# Editorial colour palette
+NAVY = "#183153"
+BLUE = "#457B9D"
+RED = "#C25762"
+GREEN = "#3D947B"
+CREAM = "#F8F6F1"
+GREY = "#6B7580"
+DARK = "#27313D"
+
+plt.rcParams.update({
+    "font.family": "DejaVu Sans",
+    "font.size": 10,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "savefig.facecolor": "white"
+})
+
+fig = plt.figure(figsize=(15, 6.4), facecolor="white")
+gs = fig.add_gridspec(
+    1, 3, width_ratios=[1.1, 1.1, 1.05],
+    left=0.055, right=0.965,
+    top=0.79, bottom=0.20, wspace=0.28
+)
+
+axes = [fig.add_subplot(gs[0, i]) for i in range(3)]
+
+fig.text(
+    0.055, 0.95,
+    "FROM REGULATION TO HOUSING MARKET OUTCOMES",
+    fontsize=17, fontweight="bold", color=NAVY
+)
+
+fig.text(
+    0.055, 0.895,
+    "Three channels through which short-term rental regulation may affect housing markets",
+    fontsize=10.5, color=GREY
+)
+
+def market_panel(ax, shift, title, subtitle, direction, accent):
+    ax.set_facecolor(CREAM)
+
+    q = np.linspace(0, 9, 300)
+    demand = 9 - 0.85 * q
+    supply_initial = 1.2 + 0.85 * q
+    supply_new = 1.2 + shift + 0.85 * q
+
+    # Calculate theoretical market equilibria
+    q0 = (9 - 1.2) / 1.7
+    p0 = 9 - 0.85 * q0
+    q1 = (9 - 1.2 - shift) / 1.7
+    p1 = 9 - 0.85 * q1
+
+    ax.plot(q, demand, lw=2.4, color=DARK)
+    ax.plot(q, supply_initial, lw=2.4, color=BLUE)
+    ax.plot(q, supply_new, lw=2.7, color=accent)
+
+    # Show baseline and new equilibria
+    ax.scatter(q0, p0, s=70, color=BLUE, zorder=5,
+               edgecolor="white", linewidth=1.2)
+    ax.scatter(q1, p1, s=70, color=accent, zorder=6,
+               edgecolor="white", linewidth=1.2)
+
+    for qty, price, colour in [
+        (q0, p0, BLUE),
+        (q1, p1, accent)
+    ]:
+        ax.plot([qty, qty], [0, price],
+                ls=":", lw=1.2, color=colour, alpha=0.8)
+        ax.plot([0, qty], [price, price],
+                ls=":", lw=1.2, color=colour, alpha=0.8)
+
+    # Highlight the price adjustment
+    ax.annotate(
+        "", xy=(0.55, p1), xytext=(0.55, p0),
+        arrowprops=dict(arrowstyle="<->", color=accent, lw=1.7)
+    )
+
+    # Highlight the quantity adjustment
+    ax.annotate(
+        "", xy=(q1, 0.55), xytext=(q0, 0.55),
+        arrowprops=dict(arrowstyle="<->", color=accent, lw=1.7)
+    )
+
+    ax.text(7.5, demand[250] + 0.3, "D",
+            color=DARK, fontweight="bold", fontsize=12)
+    ax.text(7.9, supply_initial[250] - 0.4, "S0",
+            color=BLUE, fontweight="bold", fontsize=11)
+    ax.text(7.9, supply_new[250] - 0.4, "S1",
+            color=accent, fontweight="bold", fontsize=11)
+
+    ax.set_xlim(0, 9)
+    ax.set_ylim(0, 10)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_xlabel("Housing quantity", color=GREY)
+    ax.set_ylabel("Price / rent", color=GREY)
+    ax.set_title(title, fontsize=12, fontweight="bold",
+                 color=NAVY, loc="left", pad=24)
+
+    ax.text(0, 10.45, subtitle, fontsize=9.2, color=GREY)
+    ax.text(
+        0.5, -0.19, direction,
+        transform=ax.transAxes,
+        ha="center", fontsize=10,
+        fontweight="bold", color=accent
+    )
+
+# A: Short-term rental supply shifts left
+market_panel(
+    axes[0],
+    shift=2.0,
+    title="A  |  Short-term rental market",
+    subtitle="Regulation increases operating costs",
+    direction="Supply ↓   ·   Price ↑",
+    accent=RED
+)
+
+# B: Long-term rental supply shifts right
+market_panel(
+    axes[1],
+    shift=-1.4,
+    title="B  |  Long-term rental market",
+    subtitle="Some properties return to long-term letting",
+    direction="Supply ↑   ·   Rent ↓",
+    accent=GREEN
+)
+
+# C: Landlord decision pathways
+ax = axes[2]
+ax.set_facecolor(CREAM)
+ax.set_xlim(0, 1)
+ax.set_ylim(0, 1)
+ax.axis("off")
+
+ax.set_title(
+    "C  |  Landlord responses",
+    fontsize=12, fontweight="bold",
+    color=NAVY, loc="left", pad=24
+)
+ax.text(
+    0, 1.065, "Policy coverage does not equal housing return",
+    fontsize=9.2, color=GREY
+)
+
+def rounded_box(x, y, w, h, text, face, text_color="white"):
+    box = FancyBboxPatch(
+        (x, y), w, h,
+        boxstyle="round,pad=0.015,rounding_size=0.025",
+        facecolor=face, edgecolor="none"
+    )
+    ax.add_patch(box)
+    ax.text(
+        x + w / 2, y + h / 2,
+        text, ha="center", va="center",
+        fontsize=10, fontweight="bold",
+        color=text_color, linespacing=1.35
+    )
+
+rounded_box(
+    0.18, 0.83, 0.64, 0.12,
+    "New STR regulation", NAVY
+)
+
+rounded_box(
+    0.27, 0.62, 0.46, 0.105,
+    "Landlord decision", "#E3E7E9", DARK
+)
+
+rounded_box(
+    0.07, 0.34, 0.86, 0.105,
+    "Continue short-term letting", RED
+)
+
+rounded_box(
+    0.07, 0.18, 0.86, 0.105,
+    "Switch to long-term letting", GREEN
+)
+
+rounded_box(
+    0.07, 0.02, 0.86, 0.105,
+    "Sell / remain vacant / other", "#667786"
+)
+
+# Policy-to-decision connector
+ax.annotate(
+    "", xy=(0.5, 0.74), xytext=(0.5, 0.83),
+    arrowprops=dict(arrowstyle="-|>", lw=1.5, color=GREY)
+)
+
+# Branching connectors
+ax.plot(
+    [0.5, 0.5, 0.025],
+    [0.62, 0.51, 0.51],
+    color=GREY, lw=1.3
+)
+
+for y in [0.392, 0.232, 0.072]:
+    ax.annotate(
+        "", xy=(0.07, y), xytext=(0.025, y),
+        arrowprops=dict(arrowstyle="-|>", lw=1.4, color=GREY)
+    )
+
+ax.plot([0.025, 0.025], [0.072, 0.51], color=GREY, lw=1.3)
+
+fig.text(
+    0.055, 0.065,
+    "CONCEPTUAL SCENARIOS  |  Curve shifts are illustrative, not estimated from Airbnb data.",
+    fontsize=9, color=GREY
+)
+
+plt.savefig(
+    "q3_policy_impact_framework.png",
+    dpi=300, bbox_inches="tight", facecolor="white"
+)
+
+plt.show()
+```
+
+
+## AI Use Declaration
+
+ChatGPT (OpenAI) was used to assist with research planning, Python coding and debugging, data visualisation, and Quarto formatting. It also helped refine the wording and structure of the policy analysis and explore methodological assumptions and limitations.
+
+All numerical results were based on the Inside Airbnb dataset rather than AI-generated data. The final analysis, interpretation, and verification remain the responsibility of the student authors.
